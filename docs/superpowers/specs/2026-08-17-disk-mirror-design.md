@@ -32,6 +32,10 @@ Zasada: **master = źródło prawdy, SSD = robocze, copy = mirror mastera.**
 - Brak offloadu SSD → master.
 - Brak zapisu stanu w JSON (diff skanuje na żywo, nie potrzebuje historii).
 - Brak wznawiania przerwanych transferów na poziomie bloków (kopiujemy per plik).
+- Brak detekcji przeniesień. Porównanie po ścieżce, nie po zawartości.
+  Folder przeniesiony wewnątrz master = stare miejsce jako DELETE + nowe jako COPY
+  (pełne przekopiowanie). Świadoma decyzja: użytkownik reorganizuje rzadko,
+  dane pozostają bezpieczne, koszt to dodatkowe I/O przy okazjonalnej reorganizacji.
 
 ## Architektura
 
