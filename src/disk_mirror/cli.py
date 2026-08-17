@@ -41,12 +41,16 @@ def sync_pair(
         return result
 
     try:
+        reporter.info(f"  skanuję master ({pair.master})...")
         master_index = scan_tree(pair.master)
+        reporter.info(f"  skanuję copy ({pair.copy})...")
         copy_index = scan_tree(pair.copy)
     except ScanError as e:
         result.errors.append(f"{pair.name}: skan nieudany: {e}")
         return result
 
+    if verify:
+        reporter.info("  liczę SHA256 (--verify, może potrwać)...")
     plan = diff(master_index, copy_index, pair.master, pair.copy, verify=verify)
 
     total = len(plan.to_copy)
