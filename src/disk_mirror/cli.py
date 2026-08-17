@@ -11,7 +11,7 @@ from disk_mirror.config import Pair, load_config
 from disk_mirror.differ import diff
 from disk_mirror.executor import copy_file, delete_file
 from disk_mirror.reporter import Reporter
-from disk_mirror.scanner import scan_tree
+from disk_mirror.scanner import scan_tree, ScanError
 
 ConfirmFn = Callable[[list[str]], bool]
 
@@ -40,12 +40,17 @@ def sync_pair(
         result.errors.append(f"{pair.name}: copy niedostępny: {pair.copy}")
         return result
 
-    master_index = scan_tree(pair.master)
-    copy_index = scan_tree(pair.copy)
+    try:
+        master_index = scan_tree(pair.master)
+        copy_index = scan_tree(pair.copy)
+    except ScanError as e:
+        result.errors.append(f"{pair.name}: skan nieudany: {e}")
+        return result
+
     plan = diff(master_index, copy_index, pair.master, pair.copy, verify=verify)
 
     total = len(plan.to_copy)
-    remaining = sum(master_index[r].size for r in plan.to_copy)
+    remaining = sum(master_index[r].size if r in master_index else 0 for r in plan.to_copy)
     reporter.info(f"  do skopiowania: {total} plików, do usunięcia: {len(plan.to_delete)}")
 
     if dry_run:
@@ -59,7 +64,7 @@ def sync_pair(
             result.copied += 1
         except OSError as e:
             result.errors.append(f"copy {rel}: {e}")
-        remaining -= master_index[rel].size
+        remaining -= master_index[rel].size if rel in master_index else 0
         reporter.file_progress(i, total, max(remaining, 0))
 
     if plan.to_delete and confirm(plan.to_delete):
@@ -70,13 +75,20 @@ def sync_pair(
             except OSError as e:
                 result.errors.append(f"delete {rel}: {e}")
 
+    if not verify:
+        last_verify = "never"
+    elif not result.errors:
+        last_verify = f"{now:%Y-%m-%d} (SHA256 verified)"
+    else:
+        last_verify = f"{now:%Y-%m-%d} (verify incomplete, {len(result.errors)} errors)"
+
     info = BackupInfo(
         source=str(pair.master),
         files_copied=result.copied,
         files_deleted=result.deleted,
         total_files=len(master_index),
         total_bytes=sum(e.size for e in master_index.values()),
-        last_verify=f"{now:%Y-%m-%d} (SHA256 OK)" if verify else "never",
+        last_verify=last_verify,
         errors=len(result.errors),
     )
     write_backup_info(pair.copy, info, now)

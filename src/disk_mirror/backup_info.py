@@ -26,7 +26,6 @@ def human_size(num_bytes: int) -> str:
                 return f"{int(size)} {unit}"
             return f"{size:.1f} {unit}"
         size /= 1024
-    return f"{size:.1f} PB"
 
 
 def write_backup_info(copy_root: Path, info: BackupInfo, when: datetime) -> None:

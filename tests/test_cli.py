@@ -1,4 +1,5 @@
 # tests/test_cli.py
+import os
 from datetime import datetime
 from io import StringIO
 from pathlib import Path
@@ -55,3 +56,19 @@ def test_sync_skips_when_master_missing(tmp_path):
     res = sync_pair(pair, dry_run=False, verify=False, reporter=_reporter(),
                     confirm=lambda paths: True, now=datetime(2026, 8, 17, 14, 32))
     assert res.errors and res.copied == 0 and res.deleted == 0
+
+def test_sync_skips_pair_and_no_delete_when_master_scan_fails(tmp_path):
+    pair, m, c = _pair(tmp_path)
+    locked = m / "locked"
+    locked.mkdir()
+    (locked / "b.raw").write_text("x")
+    (c / "orphan.raw").write_text("should not be deleted")
+    os.chmod(locked, 0o000)
+    try:
+        res = sync_pair(pair, dry_run=False, verify=False, reporter=_reporter(),
+                        confirm=lambda paths: True, now=datetime(2026, 8, 17, 14, 32))
+    finally:
+        os.chmod(locked, 0o755)
+    assert res.errors
+    assert res.deleted == 0
+    assert (c / "orphan.raw").exists()
