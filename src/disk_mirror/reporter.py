@@ -21,7 +21,13 @@ class Reporter:
     def info(self, msg: str) -> None:
         self.console.print(msg)
 
-    def summary(self, copied: int, deleted: int, errors: int) -> None:
-        self.console.print(
-            f"[bold]Podsumowanie:[/] skopiowano {copied}, skasowano {deleted}, błędy {errors}"
-        )
+    def summary(self, copied: int, deleted: int, errors: int, dry_run: bool = False) -> None:
+        if dry_run:
+            self.console.print(
+                f"[bold yellow]PLAN (dry-run):[/] do skopiowania {copied}, "
+                f"do usunięcia {deleted}, błędy {errors} (nic nie zmieniono)"
+            )
+        else:
+            self.console.print(
+                f"[bold]Podsumowanie:[/] skopiowano {copied}, skasowano {deleted}, błędy {errors}"
+            )

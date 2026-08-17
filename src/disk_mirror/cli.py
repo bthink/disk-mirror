@@ -133,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
         total_deleted += res.deleted
         all_errors.extend(res.errors)
 
-    reporter.summary(total_copied, total_deleted, len(all_errors))
+    reporter.summary(total_copied, total_deleted, len(all_errors), dry_run=args.dry_run)
     for e in all_errors:
         reporter.info(f"[red]ERROR[/] {e}")
     return 1 if all_errors else 0

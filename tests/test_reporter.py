@@ -17,3 +17,12 @@ def test_summary_emits_counts():
     r.summary(copied=5, deleted=2, errors=0)
     out = buf.getvalue()
     assert "5" in out and "2" in out
+    assert "skopiowano" in out
+
+def test_summary_dry_run_wording():
+    r, buf = _make()
+    r.summary(copied=570, deleted=0, errors=0, dry_run=True)
+    out = buf.getvalue()
+    assert "dry-run" in out
+    assert "do skopiowania" in out
+    assert "skopiowano 570" not in out
