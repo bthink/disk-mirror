@@ -23,11 +23,18 @@ class PairResult:
     errors: list[str] = field(default_factory=list)
 
 
+def _folders_of(rels: list[str]) -> list[str]:
+    folders = {str(Path(r).parent) for r in rels}
+    folders.discard(".")
+    return sorted(folders)
+
+
 def sync_pair(
     pair: Pair,
     *,
     dry_run: bool,
     verify: bool,
+    list_folders: bool = False,
     reporter: Reporter,
     confirm: ConfirmFn,
     now: datetime,
@@ -60,6 +67,9 @@ def sync_pair(
     if dry_run:
         result.copied = total
         result.deleted = len(plan.to_delete)
+        if list_folders:
+            folders = sorted(set(_folders_of(plan.to_copy)) | set(_folders_of(plan.to_delete)))
+            reporter.folder_diff(folders)
         return result
 
     for i, rel in enumerate(plan.to_copy, start=1):
@@ -113,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, default=Path("config.toml"))
     parser.add_argument("--pair", type=str, default=None)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--list", action="store_true", dest="list_folders",
+                         help="z --dry-run: wypisz unikalne różniące się foldery")
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args(argv)
 
@@ -130,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     for i, pair in enumerate(pairs, start=1):
         reporter.pair_start(pair.name, i, len(pairs))
         res = sync_pair(
-            pair, dry_run=args.dry_run, verify=args.verify,
+            pair, dry_run=args.dry_run, verify=args.verify, list_folders=args.list_folders,
             reporter=reporter, confirm=_interactive_confirm, now=now,
         )
         total_copied += res.copied

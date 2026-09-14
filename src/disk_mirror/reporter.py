@@ -21,6 +21,14 @@ class Reporter:
     def info(self, msg: str) -> None:
         self.console.print(msg)
 
+    def folder_diff(self, folders: list[str]) -> None:
+        if not folders:
+            self.console.print("  brak różnic w folderach")
+            return
+        self.console.print(f"  różne foldery ({len(folders)}):")
+        for f in folders:
+            self.console.print(f"    {f}")
+
     def summary(self, copied: int, deleted: int, errors: int, dry_run: bool = False) -> None:
         if dry_run:
             self.console.print(

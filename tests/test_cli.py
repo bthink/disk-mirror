@@ -34,6 +34,19 @@ def test_sync_dry_run_touches_nothing(tmp_path):
     assert not (c / "BACKUP_INFO.txt").exists()
     assert res.copied == 1  # planned count
 
+def test_sync_dry_run_list_folders(tmp_path):
+    pair, m, c = _pair(tmp_path)
+    (m / "sub_a").mkdir()
+    (m / "sub_a" / "a.raw").write_text("data")
+    (m / "sub_b").mkdir()
+    (m / "sub_b" / "b.raw").write_text("data")
+    console = Console(file=StringIO(), width=200)
+    sync_pair(pair, dry_run=True, verify=False, list_folders=True, reporter=Reporter(console=console),
+               confirm=lambda paths: True, now=datetime(2026, 8, 17, 14, 32))
+    out = console.file.getvalue()
+    assert "sub_a" in out and "sub_b" in out
+    assert "różne foldery (2)" in out
+
 def test_sync_delete_requires_confirm_yes(tmp_path):
     pair, m, c = _pair(tmp_path)
     (c / "old.raw").write_text("x")
