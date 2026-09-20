@@ -9,9 +9,12 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
+import csv
 import json
 import shutil
 import subprocess
+import sys
 import tomllib
 from dataclasses import dataclass
 from datetime import date
@@ -170,3 +173,101 @@ def scan_dir(dir_path: Path, source_index: int) -> list[Candidate]:
         Candidate(path=path, size=path.stat().st_size, timestamp=ts, source_index=source_index)
         for path, ts in entries
     ]
+
+
+def confirm(prompt: str) -> bool:
+    return input(f"{prompt} [t/N] ").strip().lower() in ("t", "tak", "y", "yes")
+
+
+def copy_and_rename(kept: list[Candidate], out_dir: Path) -> list[tuple[Candidate, Exception]]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    failures: list[tuple[Candidate, Exception]] = []
+    log_rows: list[tuple[str, str, str, int]] = []
+
+    for i, c in enumerate(kept, start=1):
+        dest_name = f"IMG_{i:04d}.ARW"
+        dest_path = out_dir / dest_name
+        try:
+            shutil.copy2(c.path, dest_path)
+        except OSError as exc:
+            failures.append((c, exc))
+            continue
+        log_rows.append((str(c.path), dest_name, c.timestamp or "", c.size))
+
+    with (out_dir / "merge_log.csv").open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["source_path", "dest_name", "timestamp", "size"])
+        writer.writerows(log_rows)
+
+    return failures
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="merge_photos",
+        description="Merge .ARW photos from 4 SD-card folders, dedup by EXIF timestamp.",
+    )
+    parser.add_argument("--config", type=Path, default=Path("merge_config.toml"))
+    args = parser.parse_args(argv)
+
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    try:
+        check_exiftool_available()
+    except ExiftoolNotFoundError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    for d in config.in_dirs:
+        if not d.is_dir():
+            print(f"Brak folderu wejsciowego: {d}", file=sys.stderr)
+            return 1
+
+    all_candidates: list[Candidate] = []
+    for i, d in enumerate(config.in_dirs):
+        all_candidates.extend(scan_dir(d, source_index=i))
+
+    no_exif = [c for c in all_candidates if c.timestamp is None]
+    timed = [c for c in all_candidates if c.timestamp is not None]
+
+    date_kept, date_filtered_out = filter_by_date(timed, config.date_filter)
+    dedupe_result = dedupe_candidates(date_kept)
+
+    print(f"Znaleziono: {len(all_candidates)}")
+    print(f"Bez EXIF (pominiete): {len(no_exif)}")
+    print(f"Odrzucone przez filtr daty: {len(date_filtered_out)}")
+    print(f"Duplikaty (pominiete): {len(dedupe_result.duplicates_skipped)}")
+    print(f"Do skopiowania: {len(dedupe_result.kept)}")
+
+    if not dedupe_result.kept:
+        print("Brak plikow do skopiowania.")
+        return 0
+
+    if not confirm(f"Skopiowac {len(dedupe_result.kept)} plikow do {config.out_dir}?"):
+        print("Przerwano.")
+        return 0
+
+    if config.out_dir.is_dir() and any(config.out_dir.iterdir()):
+        if not confirm(f"Folder docelowy {config.out_dir} nie jest pusty. Kontynuowac?"):
+            print("Przerwano.")
+            return 0
+
+    failures = copy_and_rename(dedupe_result.kept, config.out_dir)
+
+    problems_md = format_problems_md(no_exif, date_filtered_out, dedupe_result.duplicates_skipped, failures)
+    (config.out_dir / "problems_log.md").write_text(problems_md)
+
+    print(f"Skopiowano: {len(dedupe_result.kept) - len(failures)}")
+    if failures:
+        print(f"Bledy ({len(failures)}), szczegoly w problems_log.md:", file=sys.stderr)
+        return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
