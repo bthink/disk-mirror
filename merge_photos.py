@@ -244,6 +244,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Do skopiowania: {len(dedupe_result.kept)}")
 
     if not dedupe_result.kept:
+        config.out_dir.mkdir(parents=True, exist_ok=True)
+        problems_md = format_problems_md(no_exif, date_filtered_out, dedupe_result.duplicates_skipped, [])
+        (config.out_dir / "problems_log.md").write_text(problems_md)
         print("Brak plikow do skopiowania.")
         return 0
 
