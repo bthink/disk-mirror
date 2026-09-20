@@ -183,16 +183,19 @@ def copy_and_rename(kept: list[Candidate], out_dir: Path) -> list[tuple[Candidat
     out_dir.mkdir(parents=True, exist_ok=True)
     failures: list[tuple[Candidate, Exception]] = []
     log_rows: list[tuple[str, str, str, int]] = []
+    total = len(kept)
 
     for i, c in enumerate(kept, start=1):
         dest_name = f"IMG_{i:04d}.ARW"
         dest_path = out_dir / dest_name
+        print(f"\rKopiowanie {i}/{total}: {dest_name}", end="", flush=True)
         try:
             shutil.copy2(c.path, dest_path)
         except OSError as exc:
             failures.append((c, exc))
             continue
         log_rows.append((str(c.path), dest_name, c.timestamp or "", c.size))
+    print()
 
     with (out_dir / "merge_log.csv").open("w", newline="") as f:
         writer = csv.writer(f)
@@ -228,8 +231,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     all_candidates: list[Candidate] = []
-    for i, d in enumerate(config.in_dirs):
-        all_candidates.extend(scan_dir(d, source_index=i))
+    for i, d in enumerate(config.in_dirs, start=1):
+        print(f"Skanowanie ({i}/{len(config.in_dirs)}): {d}")
+        all_candidates.extend(scan_dir(d, source_index=i - 1))
 
     no_exif = [c for c in all_candidates if c.timestamp is None]
     timed = [c for c in all_candidates if c.timestamp is not None]
