@@ -8,6 +8,7 @@ from merge_photos import (
     DedupeResult,
     dedupe_candidates,
     filter_by_date,
+    format_problems_md,
     load_config,
     parse_exif_json,
 )
@@ -151,3 +152,35 @@ def test_dedupe_sorts_kept_by_timestamp_ascending():
     late = Candidate(Path("/a/2.ARW"), size=100, timestamp="2026:08:17 10:00:00", source_index=0)
     result = dedupe_candidates([late, early])
     assert result.kept == [early, late]
+
+
+def test_format_problems_md_all_empty():
+    result = format_problems_md([], [], [], [])
+    assert result == "# Problems log\n\nBrak problemow.\n"
+
+
+def test_format_problems_md_includes_only_nonempty_sections():
+    no_exif = [Candidate(Path("/a/1.ARW"), size=1, timestamp=None, source_index=0)]
+    result = format_problems_md(no_exif, [], [], [])
+    assert "## Brak EXIF DateTimeOriginal" in result
+    assert "/a/1.ARW" in result
+    assert "## Odrzucone przez filtr daty" not in result
+    assert "## Duplikaty pominiete" not in result
+    assert "## Bledy kopiowania" not in result
+
+
+def test_format_problems_md_duplicates_show_kept_instead():
+    dropped = Candidate(Path("/a/1.ARW"), size=100, timestamp="2026:08:17 10:00:00", source_index=0)
+    kept = Candidate(Path("/b/1.ARW"), size=200, timestamp="2026:08:17 10:00:00", source_index=1)
+    result = format_problems_md([], [], [(dropped, kept)], [])
+    assert "## Duplikaty pominiete" in result
+    assert "/a/1.ARW" in result
+    assert "/b/1.ARW" in result
+
+
+def test_format_problems_md_copy_failures_include_error_message():
+    c = Candidate(Path("/a/1.ARW"), size=1, timestamp="2026:08:17 10:00:00", source_index=0)
+    result = format_problems_md([], [], [], [(c, OSError("disk full"))])
+    assert "## Bledy kopiowania" in result
+    assert "/a/1.ARW" in result
+    assert "disk full" in result

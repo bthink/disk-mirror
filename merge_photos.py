@@ -111,3 +111,33 @@ def dedupe_candidates(candidates: list[Candidate]) -> DedupeResult:
 
     kept.sort(key=lambda c: c.timestamp)
     return DedupeResult(kept=kept, duplicates_skipped=duplicates_skipped)
+
+
+def format_problems_md(
+    no_exif: list[Candidate],
+    date_filtered_out: list[Candidate],
+    duplicates_skipped: list[tuple[Candidate, Candidate]],
+    copy_failures: list[tuple[Candidate, Exception]],
+) -> str:
+    sections: list[str] = []
+
+    if no_exif:
+        lines = [f"- `{c.path}`" for c in no_exif]
+        sections.append("## Brak EXIF DateTimeOriginal\n\n" + "\n".join(lines))
+
+    if date_filtered_out:
+        lines = [f"- `{c.path}` (timestamp: {c.timestamp})" for c in date_filtered_out]
+        sections.append("## Odrzucone przez filtr daty\n\n" + "\n".join(lines))
+
+    if duplicates_skipped:
+        lines = [f"- `{dropped.path}` (zachowano zamiast: `{kept.path}`)" for dropped, kept in duplicates_skipped]
+        sections.append("## Duplikaty pominiete\n\n" + "\n".join(lines))
+
+    if copy_failures:
+        lines = [f"- `{c.path}`: {exc}" for c, exc in copy_failures]
+        sections.append("## Bledy kopiowania\n\n" + "\n".join(lines))
+
+    if not sections:
+        return "# Problems log\n\nBrak problemow.\n"
+
+    return "# Problems log\n\n" + "\n\n".join(sections) + "\n"
