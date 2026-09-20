@@ -73,6 +73,18 @@ def test_load_config_wrong_number_of_in_dirs_raises(tmp_path):
         load_config(config_path)
 
 
+def test_load_config_non_string_in_dirs_element_raises(tmp_path):
+    config_path = _write_config(
+        tmp_path,
+        """
+        in_dirs = ["/a", 1, "/c", "/d"]
+        out_dir = "/out"
+        """,
+    )
+    with pytest.raises(ConfigError):
+        load_config(config_path)
+
+
 def test_load_config_invalid_date_filter_raises(tmp_path):
     config_path = _write_config(
         tmp_path,

@@ -50,7 +50,11 @@ def load_config(path: Path) -> MergeConfig:
     out_dir = raw.get("out_dir")
     date_filter = raw.get("date_filter")
 
-    if not isinstance(in_dirs, list) or len(in_dirs) != 4:
+    if (
+        not isinstance(in_dirs, list)
+        or len(in_dirs) != 4
+        or not all(isinstance(d, str) for d in in_dirs)
+    ):
         raise ConfigError("Config musi zawierac dokladnie 4 foldery w 'in_dirs'")
     if not isinstance(out_dir, str) or not out_dir:
         raise ConfigError("Config musi zawierac 'out_dir'")
