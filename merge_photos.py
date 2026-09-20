@@ -9,6 +9,9 @@ Usage:
 
 from __future__ import annotations
 
+import json
+import shutil
+import subprocess
 import tomllib
 from dataclasses import dataclass
 from datetime import date
@@ -141,3 +144,29 @@ def format_problems_md(
         return "# Problems log\n\nBrak problemow.\n"
 
     return "# Problems log\n\n" + "\n\n".join(sections) + "\n"
+
+
+class ExiftoolNotFoundError(Exception):
+    pass
+
+
+def check_exiftool_available() -> None:
+    if shutil.which("exiftool") is None:
+        raise ExiftoolNotFoundError(
+            "exiftool nie znaleziony w PATH. Zainstaluj: brew install exiftool"
+        )
+
+
+def scan_dir(dir_path: Path, source_index: int) -> list[Candidate]:
+    proc = subprocess.run(
+        ["exiftool", "-j", "-r", "-DateTimeOriginal", "-ext", "ARW", str(dir_path)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    raw = json.loads(proc.stdout) if proc.stdout.strip() else []
+    entries = parse_exif_json(raw, source_index)
+    return [
+        Candidate(path=path, size=path.stat().st_size, timestamp=ts, source_index=source_index)
+        for path, ts in entries
+    ]
