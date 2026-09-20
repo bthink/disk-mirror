@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from merge_photos import parse_exif_json
+import pytest
+
+from merge_photos import ConfigError, load_config, parse_exif_json
 
 
 def test_parse_exif_json_extracts_path_and_timestamp():
@@ -19,3 +21,66 @@ def test_parse_exif_json_missing_timestamp_is_none():
 
 def test_parse_exif_json_empty_list():
     assert parse_exif_json([], source_index=0) == []
+
+
+def _write_config(tmp_path, body: str) -> Path:
+    config_path = tmp_path / "merge_config.toml"
+    config_path.write_text(body)
+    return config_path
+
+
+def test_load_config_parses_valid_file(tmp_path):
+    config_path = _write_config(
+        tmp_path,
+        """
+        in_dirs = ["/a", "/b", "/c", "/d"]
+        out_dir = "/out"
+        date_filter = "2026-08-17"
+        """,
+    )
+    config = load_config(config_path)
+    assert config.in_dirs == [Path("/a"), Path("/b"), Path("/c"), Path("/d")]
+    assert config.out_dir == Path("/out")
+    assert config.date_filter == "2026-08-17"
+
+
+def test_load_config_date_filter_optional(tmp_path):
+    config_path = _write_config(
+        tmp_path,
+        """
+        in_dirs = ["/a", "/b", "/c", "/d"]
+        out_dir = "/out"
+        """,
+    )
+    config = load_config(config_path)
+    assert config.date_filter is None
+
+
+def test_load_config_missing_file_raises(tmp_path):
+    with pytest.raises(ConfigError):
+        load_config(tmp_path / "does_not_exist.toml")
+
+
+def test_load_config_wrong_number_of_in_dirs_raises(tmp_path):
+    config_path = _write_config(
+        tmp_path,
+        """
+        in_dirs = ["/a", "/b", "/c"]
+        out_dir = "/out"
+        """,
+    )
+    with pytest.raises(ConfigError):
+        load_config(config_path)
+
+
+def test_load_config_invalid_date_filter_raises(tmp_path):
+    config_path = _write_config(
+        tmp_path,
+        """
+        in_dirs = ["/a", "/b", "/c", "/d"]
+        out_dir = "/out"
+        date_filter = "17-08-2026"
+        """,
+    )
+    with pytest.raises(ConfigError):
+        load_config(config_path)

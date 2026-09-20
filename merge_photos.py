@@ -9,7 +9,9 @@ Usage:
 
 from __future__ import annotations
 
+import tomllib
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 
@@ -21,5 +23,47 @@ class Candidate:
     source_index: int
 
 
+class ConfigError(Exception):
+    pass
+
+
+@dataclass
+class MergeConfig:
+    in_dirs: list[Path]
+    out_dir: Path
+    date_filter: str | None
+
+
 def parse_exif_json(raw: list[dict], source_index: int) -> list[tuple[Path, str | None]]:
     return [(Path(entry["SourceFile"]), entry.get("DateTimeOriginal")) for entry in raw]
+
+
+def load_config(path: Path) -> MergeConfig:
+    try:
+        raw = tomllib.loads(path.read_text())
+    except FileNotFoundError as exc:
+        raise ConfigError(f"Plik konfiguracyjny nie znaleziony: {path}") from exc
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigError(f"Blad parsowania TOML w {path}: {exc}") from exc
+
+    in_dirs = raw.get("in_dirs")
+    out_dir = raw.get("out_dir")
+    date_filter = raw.get("date_filter")
+
+    if not isinstance(in_dirs, list) or len(in_dirs) != 4:
+        raise ConfigError("Config musi zawierac dokladnie 4 foldery w 'in_dirs'")
+    if not isinstance(out_dir, str) or not out_dir:
+        raise ConfigError("Config musi zawierac 'out_dir'")
+    if date_filter is not None:
+        try:
+            date.fromisoformat(date_filter)
+        except ValueError as exc:
+            raise ConfigError(
+                f"'date_filter' musi byc data w formacie YYYY-MM-DD, dostal: {date_filter!r}"
+            ) from exc
+
+    return MergeConfig(
+        in_dirs=[Path(d) for d in in_dirs],
+        out_dir=Path(out_dir),
+        date_filter=date_filter,
+    )

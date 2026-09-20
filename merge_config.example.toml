@@ -1,0 +1,10 @@
+# Copy to merge_config.toml and fill in real paths (merge_config.toml is gitignored).
+in_dirs = [
+  "/Volumes/Untitled/DCIM/100MSDCF",
+  "/Volumes/Untitled/DCIM/101MSDCF",
+  "/Volumes/Untitled 1/DCIM/100MSDCF",
+  "/Volumes/Untitled 1/DCIM/101MSDCF",
+]
+out_dir = "/Volumes/Extreme SSD/zdjecia/zdjecia_merged_ostrawa"
+# Optional: restrict to photos shot on one calendar day (YYYY-MM-DD). Omit for no filtering.
+# date_filter = "2026-08-17"
