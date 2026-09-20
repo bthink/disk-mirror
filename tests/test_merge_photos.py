@@ -2,7 +2,15 @@ from pathlib import Path
 
 import pytest
 
-from merge_photos import Candidate, ConfigError, filter_by_date, load_config, parse_exif_json
+from merge_photos import (
+    Candidate,
+    ConfigError,
+    DedupeResult,
+    dedupe_candidates,
+    filter_by_date,
+    load_config,
+    parse_exif_json,
+)
 
 
 def test_parse_exif_json_extracts_path_and_timestamp():
@@ -112,3 +120,34 @@ def test_filter_by_date_keeps_matching_day_only():
     kept, filtered_out = filter_by_date([a, b], "2026-08-17")
     assert kept == [a]
     assert filtered_out == [b]
+
+
+def test_dedupe_keeps_largest_on_timestamp_collision():
+    a = Candidate(Path("/a/1.ARW"), size=100, timestamp="2026:08:17 10:00:00", source_index=0)
+    b = Candidate(Path("/b/1.ARW"), size=200, timestamp="2026:08:17 10:00:00", source_index=1)
+    result = dedupe_candidates([a, b])
+    assert result.kept == [b]
+    assert result.duplicates_skipped == [(a, b)]
+
+
+def test_dedupe_tie_break_prefers_earlier_source_index():
+    a = Candidate(Path("/a/1.ARW"), size=100, timestamp="2026:08:17 10:00:00", source_index=0)
+    b = Candidate(Path("/b/1.ARW"), size=100, timestamp="2026:08:17 10:00:00", source_index=1)
+    result = dedupe_candidates([a, b])
+    assert result.kept == [a]
+    assert result.duplicates_skipped == [(b, a)]
+
+
+def test_dedupe_no_collision_keeps_both():
+    a = Candidate(Path("/a/1.ARW"), size=100, timestamp="2026:08:17 09:00:00", source_index=0)
+    b = Candidate(Path("/a/2.ARW"), size=100, timestamp="2026:08:17 10:00:00", source_index=0)
+    result = dedupe_candidates([a, b])
+    assert result.duplicates_skipped == []
+    assert result.kept == [a, b]
+
+
+def test_dedupe_sorts_kept_by_timestamp_ascending():
+    early = Candidate(Path("/a/1.ARW"), size=100, timestamp="2026:08:17 09:00:00", source_index=0)
+    late = Candidate(Path("/a/2.ARW"), size=100, timestamp="2026:08:17 10:00:00", source_index=0)
+    result = dedupe_candidates([late, early])
+    assert result.kept == [early, late]

@@ -88,3 +88,26 @@ def filter_by_date(
         else:
             filtered_out.append(c)
     return kept, filtered_out
+
+
+@dataclass
+class DedupeResult:
+    kept: list[Candidate]
+    duplicates_skipped: list[tuple[Candidate, Candidate]]
+
+
+def dedupe_candidates(candidates: list[Candidate]) -> DedupeResult:
+    groups: dict[str, list[Candidate]] = {}
+    for c in candidates:
+        groups.setdefault(c.timestamp, []).append(c)
+
+    kept: list[Candidate] = []
+    duplicates_skipped: list[tuple[Candidate, Candidate]] = []
+    for group in groups.values():
+        group.sort(key=lambda c: (-c.size, c.source_index))
+        winner = group[0]
+        kept.append(winner)
+        duplicates_skipped.extend((loser, winner) for loser in group[1:])
+
+    kept.sort(key=lambda c: c.timestamp)
+    return DedupeResult(kept=kept, duplicates_skipped=duplicates_skipped)
