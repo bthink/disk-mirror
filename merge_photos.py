@@ -71,3 +71,20 @@ def load_config(path: Path) -> MergeConfig:
         out_dir=Path(out_dir),
         date_filter=date_filter,
     )
+
+
+def filter_by_date(
+    candidates: list[Candidate], date_filter: str | None
+) -> tuple[list[Candidate], list[Candidate]]:
+    if date_filter is None:
+        return list(candidates), []
+
+    kept: list[Candidate] = []
+    filtered_out: list[Candidate] = []
+    for c in candidates:
+        exif_date = c.timestamp[:10].replace(":", "-")
+        if exif_date == date_filter:
+            kept.append(c)
+        else:
+            filtered_out.append(c)
+    return kept, filtered_out

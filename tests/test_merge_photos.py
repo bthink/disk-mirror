@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from merge_photos import ConfigError, load_config, parse_exif_json
+from merge_photos import Candidate, ConfigError, filter_by_date, load_config, parse_exif_json
 
 
 def test_parse_exif_json_extracts_path_and_timestamp():
@@ -96,3 +96,19 @@ def test_load_config_invalid_date_filter_raises(tmp_path):
     )
     with pytest.raises(ConfigError):
         load_config(config_path)
+
+
+def test_filter_by_date_none_keeps_all():
+    a = Candidate(Path("/a/1.ARW"), size=1, timestamp="2026:08:17 10:00:00", source_index=0)
+    b = Candidate(Path("/a/2.ARW"), size=1, timestamp="2026:08:18 10:00:00", source_index=0)
+    kept, filtered_out = filter_by_date([a, b], None)
+    assert kept == [a, b]
+    assert filtered_out == []
+
+
+def test_filter_by_date_keeps_matching_day_only():
+    a = Candidate(Path("/a/1.ARW"), size=1, timestamp="2026:08:17 10:00:00", source_index=0)
+    b = Candidate(Path("/a/2.ARW"), size=1, timestamp="2026:08:18 10:00:00", source_index=0)
+    kept, filtered_out = filter_by_date([a, b], "2026-08-17")
+    assert kept == [a]
+    assert filtered_out == [b]
