@@ -1,4 +1,5 @@
 config.toml
+merge_config.toml
 __pycache__/
 *.pyc
 .venv/
